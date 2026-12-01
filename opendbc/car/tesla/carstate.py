@@ -352,10 +352,10 @@ class CarState(CarStateBase):
     self.alca_controller.update(bool(enabled), self, self._param_frame, plan_msg)
 
   def _apply_legacy_alc_engagement_nudge(self, ret: structs.CarState) -> None:
-    # 0.11.1 CarInterface.post_update parity. In non-Hybrid mode ALC used this
-    # synthetic steeringPressed/torque nudge after the configured preLaneChange
-    # delay to let the planner progress. Hybrid ALC remains independent.
-    if not self.enableALC or self.hybrid_native_ap or not bool(getattr(self, "alca_need_engagement", False)):
+    # 0.11.1 CarInterface.post_update parity. ALC uses this synthetic
+    # steeringPressed/torque nudge after the configured preLaneChange delay to
+    # let the planner progress. The Hybrid preference must not disable ALC.
+    if not self.enableALC or not bool(getattr(self, "alca_need_engagement", False)):
       return
     ret.steeringPressed = True
     direction = int(getattr(self, "alca_direction", 0) or 0)
