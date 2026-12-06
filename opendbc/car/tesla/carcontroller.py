@@ -257,16 +257,13 @@ class CarController(CarControllerBase):
     self._v212_prev_physical_turn = 0
     # V213: separate opt-in off-highway ALC *configuration*, latched for the drive.
     # This modifies only the AP-facing genuine 0x3E8 configuration copy; no road-class spoof.
-    self._v213_offhighway_alc_enable = bool(self._cached_hybrid_native_ap and
-                                             os.path.exists("/data/xnor_enable_offhighway_alc_bench"))
+    # 0.11.1 parity: keep the native Tesla UI off-highway ALC capability asserted.
+    self._v213_offhighway_alc_enable = True
     # V216: native AP ACC-from-zero capability REQUEST, independently opt-in and
     # latched at controller init. This is not proof of native ECU acceptance.
     # Disable-file override allows a rapid rollback without editing any CAN code.
-    self._v216_acc_from_zero_enable = bool(
-      self._cached_hybrid_native_ap
-      and os.path.exists("/data/xnor_enable_acc_from_zero_bench")
-      and not os.path.exists("/data/xnor_disable_acc_from_zero_bench")
-    )
+    # 0.11.1 parity: keep the native Tesla UI ACC-from-zero capability asserted.
+    self._v216_acc_from_zero_enable = True
     # V217: separate AP Always On configuration REQUEST, never a virtual engage.
     # Latched at controller init and requires explicit enable without disable override.
     self._v217_autopilot_always_on_enable = bool(
