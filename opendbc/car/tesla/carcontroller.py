@@ -44,7 +44,7 @@ from opendbc.can import CANPacker
 from opendbc.car import Bus, structs
 from opendbc.car.common.conversions import Conversions as CV
 from opendbc.car.interfaces import CarControllerBase
-from opendbc.car.lateral import apply_std_steer_angle_limits
+from opendbc.car.lateral import apply_steer_angle_limits_vm
 
 from opendbc.car.tesla.teslacan import TeslaCAN
 try:
@@ -53,6 +53,7 @@ except ImportError:
   from opendbc.car.tesla.teslacan_legacy import TeslaCANRaven as TeslaCANLegacy
 
 from opendbc.car.tesla.values import CarControllerParams, CANBUS, LEGACY_CARS, CAR
+from opendbc.car.vehicle_model import VehicleModel
 
 try:
   from opendbc.car.tesla.teslacan import create_fake_das_msg as create_fake_das
@@ -121,13 +122,15 @@ _V229_DI_ENGAGED_STATES = ("ENABLED", "STANDSTILL", "OVERRIDE")
 
 
 def get_safety_CP():
-  """Keep XNOR 0.11.2's Tesla Model Y vehicle-model safety test ABI.
-
-  This native safety reference is distinct from the actual legacy Model S
-  controller's HW3 vehicle model and must not change vehicle steering.
-  """
+  """Keep XNOR 0.11.2's Tesla Model Y vehicle-model safety test ABI."""
   from opendbc.car.tesla.interface import CarInterface
   return CarInterface.get_non_essential_params("TESLA_MODEL_Y")
+
+
+def get_legacy_steering_CP():
+  """0.11.1 XNOR legacy Tesla steering reference: Model S HW3 geometry."""
+  from opendbc.car.tesla.interface import CarInterface
+  return CarInterface.get_non_essential_params("TESLA_MODEL_S_HW3")
 
 
 def _v226_powertrain_tx_allowed(hybrid_native_ap: bool, exclusive_hybrid_selected: bool,
@@ -158,6 +161,9 @@ class CarController(CarControllerBase):
 
     self.CP = CP
     self.frame = 0
+    # 0.11.1 parity: legacy Model S/X steering was limited with the Model S
+    # HW3 vehicle model in userspace before reaching panda's VM safety check.
+    self.VM = VehicleModel(get_legacy_steering_CP())
     if Params is None:
       raise RuntimeError("Tesla Hybrid controller requires the full openpilot Params runtime")
     # LONG/ACC import the running cereal transport; only initialise on
@@ -1864,25 +1870,14 @@ class CarController(CarControllerBase):
           float(CS.out.steeringAngleDeg),
           float(getattr(CS.out, "vEgoRaw", CS.out.vEgo)),
         )
-        apply_angle = float(apply_std_steer_angle_limits(
+        apply_angle = float(apply_steer_angle_limits_vm(
           float(desired_angle),
           float(self.apply_angle_last),
           float(getattr(CS.out, "vEgoRaw", CS.out.vEgo)),
           float(CS.out.steeringAngleDeg),
           lat_active,
-          CarControllerParams.LEGACY_ANGLE_LIMITS,
-        ))
-        steer_guard_deg = float(np.interp(
-          float(getattr(CS.out, "vEgoRaw", CS.out.vEgo)),
-          [0.0, 10.0, 20.0, 30.0],
-          [34.0, 42.0, 52.0, 62.0],
-        ))
-        # Keep a measured-angle guard, but widen it with speed so the car can
-        # build angle earlier into sharper corners instead of washing wide.
-        apply_angle = float(np.clip(
-          apply_angle,
-          float(CS.out.steeringAngleDeg) - steer_guard_deg,
-          float(CS.out.steeringAngleDeg) + steer_guard_deg,
+          CarControllerParams,
+          self.VM,
         ))
 
       self.apply_angle_last = float(apply_angle)
