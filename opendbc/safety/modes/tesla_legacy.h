@@ -1056,8 +1056,8 @@ static bool tesla_legacy_hybrid_steering_overlay_violation(const CANPacket_t *ms
     .frequency = 50U,
   };
   const AngleSteeringParams params = {
-    .slip_factor = -0.000750000000000000f,
-    .steer_ratio = 16.5f,
+    .slip_factor = -0.0005666493436310427f,
+    .steer_ratio = 15.0f,
     .wheelbase = 2.96f,
   };
   return steer_angle_cmd_checks_vm(desired_angle, true, limits, params);
@@ -1468,8 +1468,8 @@ static bool tesla_legacy_tx_hook(const CANPacket_t *msg) {
       };
 
       const AngleSteeringParams params = {
-        .slip_factor = -0.000750000000000000f,
-        .steer_ratio = 16.5f,
+        .slip_factor = -0.0005666493436310427f,
+        .steer_ratio = 15.0f,
         .wheelbase = 2.96f,
       };
 
