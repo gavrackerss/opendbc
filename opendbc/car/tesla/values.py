@@ -210,12 +210,11 @@ class CarControllerParams:
     MAX_ANGLE_RATE=5,
   )
 
-  # Legacy Model S/X userspace behavior from the working 0.11.1 XNOR tree.
-  # Panda independently keeps the VM safety backstop on the transmitted angle.
-  LEGACY_ANGLE_LIMITS: AngleSteeringLimits = AngleSteeringLimits(
+  # Legacy Model S/X steering parity with the proven 0.11.1 XNOR tree.
+  # Keep userspace on the same VM lateral-accel/jerk envelope as panda safety.
+  LEGACY_ANGLE_LIMITS: AngleSteeringLimitsVM = AngleSteeringLimitsVM(
     360,
-    ([0., 5., 15.], [11.5, 11.0, 4.6]),
-    ([0., 5., 15.], [11.5, 11.5, 6.2]),
+    MAX_ANGLE_RATE=5,
   )
 
   CURVE_ASSIST_ANGLE_BP = [0.0, 4.0, 10.0, 18.0]
