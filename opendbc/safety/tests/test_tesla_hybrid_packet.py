@@ -64,6 +64,57 @@ class TestXnorHybridPandaPacket(unittest.TestCase):
       "DAS_controlCounter": count,
     })
 
+  def test_hybrid_steering_template_bridges_phase_gap_but_expires(self):
+    # Reproduce the on-road failure mode: userspace and the genuine AP 0x488
+    # carrier are both 50 Hz but not phase-locked. A second native carrier can
+    # therefore arrive after the latest OP template has already been applied.
+    # Hybrid must keep ANGLE_CONTROL continuous for a bounded hold rather than
+    # leaking the native idle controlType=0 frame to EPAS.
+    from opendbc.safety.tests.common import CANPackerSafety
+
+    self.safety.set_safety_hooks(CarParams.SafetyModel.teslaLegacy, HW2_MAIN)
+    self.safety.init_tests()
+    self.safety.set_timer(1_000_000)
+    self.safety.set_controls_allowed(True)
+    self.assertFalse(self.safety.safety_tx_hook(self.carrier(hybrid=True, owner=False)))
+
+    packer = CANPackerSafety("tesla_can")
+
+    template = packer.make_can_msg_safety("DAS_steeringControl", 0, {
+      "DAS_steeringAngleRequest": -25.0,
+      "DAS_steeringControlType": 1,
+      "DAS_steeringControlCounter": 1,
+    })
+    # Hybrid steering TX is a template only: Panda validates/caches it and
+    # blocks direct transmission.
+    self.assertFalse(self.safety.safety_tx_hook(template))
+
+    def native_idle(counter: int):
+      return packer.make_can_msg_safety("DAS_steeringControl", 2, {
+        "DAS_steeringAngleRequest": 0.0,
+        "DAS_steeringControlType": 0,
+        "DAS_steeringControlCounter": counter,
+      })
+
+    first = native_idle(5)
+    self.assertEqual(self.safety.safety_fwd_hook_pkt(2, first), 0)
+    self.assertEqual((payload(first)[2] >> 6) & 0x03, 1)
+
+    # No new userspace template. Twenty milliseconds later the next genuine
+    # carrier must still be overlaid with the already safety-validated request.
+    self.safety.set_timer(1_020_000)
+    second = native_idle(6)
+    self.assertEqual(self.safety.safety_fwd_hook_pkt(2, second), 0)
+    self.assertEqual((payload(second)[2] >> 6) & 0x03, 1)
+
+    # Keep the hold explicitly bounded. Once the template is older than 60 ms,
+    # fail open to Tesla's genuine idle carrier instead of extending stale OP
+    # steering authority.
+    self.safety.set_timer(1_061_000)
+    stale = native_idle(7)
+    self.assertEqual(self.safety.safety_fwd_hook_pkt(2, stale), 0)
+    self.assertEqual((payload(stale)[2] >> 6) & 0x03, 0)
+
   def test_packet_abi_and_address_only_compatibility(self):
     self.assertTrue(hasattr(self.safety, "safety_fwd_hook_pkt"))
     frame = self.das()
