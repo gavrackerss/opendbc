@@ -198,6 +198,13 @@ static bool tesla_legacy_v229_unowned_di = false;
 static uint32_t tesla_legacy_v229_unowned_di_since_us = 0U;
 static const uint32_t TESLA_LEGACY_V229_REQUEST_FRESH_US = 250000U;
 static const uint32_t TESLA_LEGACY_V229_TEMPLATE_HOLD_US = 100000U;
+// Hybrid steering templates and the genuine AP 0x488 carrier are both nominally
+// 50 Hz but are not phase-locked. Reuse the last safety-validated steering
+// template briefly so a carrier arriving just before the next userspace
+// template cannot leak native controlType=0 and de-authorise EPAS. This is
+// deliberately much shorter than the generic 0x488 freshness window: if
+// userspace genuinely stalls, native fail-open resumes after 60 ms.
+static const uint32_t TESLA_LEGACY_HYBRID_STEER_HOLD_US = 60000U;
 static const uint32_t TESLA_LEGACY_V229_DI_STATE_FRESH_US = 300000U;
 static const uint32_t TESLA_LEGACY_V229_UNOWNED_DI_CANCEL_US = 1500000U;
 // DAS_control counter (53|3) lives in byte6 bits 5..7 => bits 21..23 of the high LE word.
@@ -592,10 +599,17 @@ static bool tesla_legacy_apply_hud_forward_data(CANPacket_t *to_fwd, int bus_num
       }
 
       const uint32_t now = microsecond_timer_get();
+      const uint32_t capture_age_us = (fwd->last_capture_ts == 0U) ?
+                                      0xFFFFFFFFU :
+                                      safety_get_ts_elapsed(now, fwd->last_capture_ts);
+      const bool hybrid_steer_hold = (addr == 0x488) &&
+                                     tesla_legacy_op_hybrid_native_ap &&
+                                     controls_allowed &&
+                                     (capture_age_us <= TESLA_LEGACY_HYBRID_STEER_HOLD_US);
       const bool fresh = fwd->valid &&
                          (fwd->last_capture_ts != 0U) &&
-                         (fwd->last_capture_ts != fwd->last_apply_ts) &&
-                         (safety_get_ts_elapsed(now, fwd->last_capture_ts) <= fwd->expected_timestep_us);
+                         ((fwd->last_capture_ts != fwd->last_apply_ts) || hybrid_steer_hold) &&
+                         (capture_age_us <= fwd->expected_timestep_us);
       if (!fresh) {
         // PROBE must never use an arbitrary stale steering template. Without a
         // fresh, safety-validated measured-angle OP request keep type 0.
