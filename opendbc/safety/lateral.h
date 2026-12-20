@@ -3,6 +3,8 @@
 // ISO 11270
 static const float ISO_LATERAL_ACCEL = 3.0;  // m/s^2
 static const float ISO_LATERAL_JERK = 5.0;  // m/s^3
+// xnor: raised lateral accel (no roll). Must match opendbc/car/lateral.py LATERAL_ACCEL_NO_ROLL and drive_helpers.py MAX_LATERAL_ACCEL_NO_ROLL
+static const float LATERAL_ACCEL_NO_ROLL = ISO_LATERAL_ACCEL + 0.5;  // 3.5 m/s^2
 
 static const float EARTH_G = 9.81;
 static const float AVERAGE_ROAD_ROLL = 0.06;  // ~3.4 degrees, 6% superelevation
@@ -245,7 +247,7 @@ bool steer_angle_cmd_checks(int desired_angle, bool steer_control_enabled, const
 // Safety checks for curvature-based steering commands
 bool steer_curvature_cmd_checks(int desired_curvature, int steer_power, bool steer_control_enabled, const CurvatureSteeringLimits limits) {
   // Highway curves are rolled in the direction of the turn, add tolerance to compensate
-  static const float MAX_LATERAL_ACCEL = ISO_LATERAL_ACCEL + (EARTH_G * AVERAGE_ROAD_ROLL);  // ~3.6 m/s^2
+  static const float MAX_LATERAL_ACCEL = LATERAL_ACCEL_NO_ROLL + (EARTH_G * AVERAGE_ROAD_ROLL);  // ~4.09 m/s^2
   // ISO 11270 lateral jerk limit with bank tolerance, matches opendbc/car/lateral.py MAX_LATERAL_JERK
   static const float MAX_LATERAL_JERK = ISO_LATERAL_JERK + (EARTH_G * AVERAGE_ROAD_ROLL);  // ~5.6 m/s^3
 
@@ -354,7 +356,7 @@ bool steer_angle_cmd_checks_vm(int desired_angle, bool steer_control_enabled, co
   // TODO: remove the inaccurate breakpoint angle limiting function above and always use this one
 
   // Highway curves are rolled in the direction of the turn, add tolerance to compensate
-  static const float MAX_LATERAL_ACCEL = ISO_LATERAL_ACCEL + (EARTH_G * AVERAGE_ROAD_ROLL);  // ~3.6 m/s^2
+  static const float MAX_LATERAL_ACCEL = LATERAL_ACCEL_NO_ROLL + (EARTH_G * AVERAGE_ROAD_ROLL);  // ~4.09 m/s^2
   // ISO 11270 lateral jerk limit with bank tolerance, matches opendbc/car/lateral.py MAX_LATERAL_JERK
   static const float MAX_LATERAL_JERK = ISO_LATERAL_JERK + (EARTH_G * AVERAGE_ROAD_ROLL);  // ~5.6 m/s^3
 
