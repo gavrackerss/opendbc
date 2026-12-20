@@ -9,11 +9,13 @@ FRICTION_THRESHOLD = 0.2
 # - ISO 11270
 ISO_LATERAL_ACCEL = 3.0  # m/s^2
 ISO_LATERAL_JERK = 5.0  # m/s^3
+# xnor: raised lateral accel (no roll), must match drive_helpers.py MAX_LATERAL_ACCEL_NO_ROLL and safety/lateral.h
+LATERAL_ACCEL_NO_ROLL = ISO_LATERAL_ACCEL + 0.5  # 3.5 m/s^2
 
 # - Common angle/curvature safety limits
 # Add extra tolerance for average banked road since safety doesn't have the roll
 AVERAGE_ROAD_ROLL = 0.06  # ~3.4 degrees, 6% superelevation. higher actual roll lowers lateral acceleration
-MAX_LATERAL_ACCEL = ISO_LATERAL_ACCEL + (ACCELERATION_DUE_TO_GRAVITY * AVERAGE_ROAD_ROLL)  # ~3.6 m/s^2
+MAX_LATERAL_ACCEL = LATERAL_ACCEL_NO_ROLL + (ACCELERATION_DUE_TO_GRAVITY * AVERAGE_ROAD_ROLL)  # ~4.09 m/s^2
 # ISO 11270 lateral jerk limit (5.0 m/s^3) with bank tolerance, matches safety MAX_LATERAL_JERK and drive_helpers.py
 MAX_LATERAL_JERK = ISO_LATERAL_JERK + (ACCELERATION_DUE_TO_GRAVITY * AVERAGE_ROAD_ROLL)  # ~5.6 m/s^3
 
